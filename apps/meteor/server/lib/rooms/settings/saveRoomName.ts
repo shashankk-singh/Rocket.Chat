@@ -48,6 +48,7 @@ export async function saveRoomName(
 	displayName: string | undefined,
 	user: IUser,
 	sendMessage = true,
+	systemMessages?: MessageTypesValues[],
 ): Promise<string | undefined> {
 	const room = await Rooms.findOneById(rid);
 	if (!room) {
@@ -76,9 +77,12 @@ export async function saveRoomName(
 		return;
 	}
 
+	const hiddenMessages = systemMessages !== undefined
+		? systemMessages
+		: getHiddenSystemMessages(room, settings.get<MessageTypesValues[]>('Hide_System_Messages'));
 	const shouldAlert =
 		sendMessage &&
-		!getHiddenSystemMessages(room, settings.get<MessageTypesValues[]>('Hide_System_Messages')).includes('r');
+		!hiddenMessages.includes('r');
 	const isDiscussion = Boolean(room?.prid);
 
 	const slugifiedRoomName = isDiscussion || isRoomNativeFederated(room) ? displayName : await getValidRoomName(displayName, rid);

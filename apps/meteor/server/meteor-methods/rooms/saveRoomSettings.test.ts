@@ -3,6 +3,7 @@ import { after, before, beforeEach, describe, it, mock } from 'node:test';
 import { ClientSafeError, LocalBroker, ServiceClass, api } from '@rocket.chat/core-services';
 import type { IAuthorization, IMessageService, IRoomService, ITeamService } from '@rocket.chat/core-services';
 import { TeamType } from '@rocket.chat/core-typings';
+import type { MessageTypesValues } from '@rocket.chat/core-typings';
 import { mockModel } from '@rocket.chat/models/testing';
 import { expect } from 'chai';
 import sinon from 'sinon';
@@ -643,5 +644,41 @@ describe('saveRoomSettings', () => {
 				expect(await saveRoomSettings(userId, rid, { [setting]: '' })).to.deep.equal({ result: true, rid });
 			});
 		}
+	});
+
+	describe('room name + systemMessages combined save', () => {
+		it('forwards the empty request systemMessages value to the roomName saver', async () => {
+			await saveRoomSettings(userId, rid, { roomName: 'new-name', systemMessages: [] });
+
+			expect(savers.saveRoomName.calledOnce).to.be.true;
+			expect(savers.saveRoomName.getCalls()[0].args[4]).to.deep.equal([]);
+		});
+
+		it('forwards valid non-empty request systemMessages to the roomName saver', async () => {
+			const systemMessages: MessageTypesValues[] = ['uj', 'ul'];
+
+			await saveRoomSettings(userId, rid, { roomName: 'new-name', systemMessages });
+
+			expect(savers.saveRoomName.calledOnce).to.be.true;
+			expect(savers.saveRoomName.getCalls()[0].args[4]).to.deep.equal(systemMessages);
+		});
+
+		it('forwards systemMessages when systemMessages precedes roomName in the request', async () => {
+			const systemMessages: MessageTypesValues[] = ['uj'];
+
+			await saveRoomSettings(userId, rid, { systemMessages, roomName: 'new-name' });
+
+			expect(savers.saveRoomName.calledOnce).to.be.true;
+			expect(savers.saveRoomName.getCalls()[0].args[4]).to.deep.equal(systemMessages);
+		});
+
+		it('forwards systemMessages when roomName precedes systemMessages in the request', async () => {
+			const systemMessages: MessageTypesValues[] = ['ul'];
+
+			await saveRoomSettings(userId, rid, { roomName: 'new-name', systemMessages });
+
+			expect(savers.saveRoomName.calledOnce).to.be.true;
+			expect(savers.saveRoomName.getCalls()[0].args[4]).to.deep.equal(systemMessages);
+		});
 	});
 });

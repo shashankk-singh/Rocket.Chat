@@ -254,12 +254,13 @@ type RoomSettingsSavers = {
 		value: RoomSettings[TRoomSetting];
 		room: IRoom;
 		rid: IRoom['_id'];
+		systemMessages?: MessageTypesValues[];
 	}) => void | Promise<void>;
 };
 
 const settingSavers: RoomSettingsSavers = {
-	async roomName({ value, rid, user, room }) {
-		if (!(await saveRoomName(rid, value, user)) || !value) {
+	async roomName({ value, rid, user, room, systemMessages }) {
+		if (!(await saveRoomName(rid, value, user, undefined, systemMessages)) || !value) {
 			return;
 		}
 
@@ -415,6 +416,7 @@ async function save<TRoomSetting extends keyof RoomSettings>(
 		value: RoomSettings[TRoomSetting];
 		room: IRoom;
 		rid: IRoom['_id'];
+		systemMessages?: MessageTypesValues[];
 	},
 ) {
 	const saver = settingSavers[setting];
@@ -505,6 +507,8 @@ export async function saveRoomSettings(
 	}
 
 	// saving data
+	const requestSystemMessages = settings.systemMessages;
+
 	for (const setting of Object.keys(settings) as (keyof RoomSettings)[]) {
 		await save(setting, {
 			userId,
@@ -512,6 +516,7 @@ export async function saveRoomSettings(
 			value: settings[setting],
 			room,
 			rid,
+			...(setting === 'roomName' && { systemMessages: requestSystemMessages }),
 		});
 	}
 

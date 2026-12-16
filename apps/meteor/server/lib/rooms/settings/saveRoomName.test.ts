@@ -110,3 +110,35 @@ describe('saveRoomName unread alert behavior', () => {
 		expect(Message.saveSystemMessage.called).to.be.false;
 	});
 });
+
+describe('saveRoomName systemMessages parameter', () => {
+	it('uses the provided systemMessages parameter to hide r when calculating shouldAlert', async () => {
+		// Persisted room does not hide 'r', but request provides systemMessages with 'r' -> alert disabled
+		Rooms.findOneById.resolves({ ...room }); // no sysMes
+
+		await saveRoomName('room-id', 'New name', user, true, ['r']);
+
+		expect(Subscriptions.updateNameAndAlertByRoomId.calledOnceWith('room-id', 'new-name', 'New name', false)).to.be.true;
+		expect(Message.saveSystemMessage.calledOnceWith('r', 'room-id', 'New name', user)).to.be.true;
+	});
+
+	it('empty systemMessages array overrides persisted room setting', async () => {
+		// Persisted room hides 'r', but request provides empty systemMessages -> alert enabled
+		Rooms.findOneById.resolves({ ...room, sysMes: ['r'] });
+
+		await saveRoomName('room-id', 'New name', user, true, []);
+
+		expect(Subscriptions.updateNameAndAlertByRoomId.calledOnceWith('room-id', 'new-name', 'New name', true)).to.be.true;
+		expect(Message.saveSystemMessage.calledOnceWith('r', 'room-id', 'New name', user)).to.be.true;
+	});
+
+	it('falls back to room.sysMes when systemMessages parameter is undefined', async () => {
+		// No systemMessages param, room has sysMes with 'r' -> alert suppressed
+		Rooms.findOneById.resolves({ ...room, sysMes: ['r'] });
+
+		await saveRoomName('room-id', 'New name', user);
+
+		expect(Subscriptions.updateNameAndAlertByRoomId.calledOnceWith('room-id', 'new-name', 'New name', false)).to.be.true;
+		expect(Message.saveSystemMessage.calledOnceWith('r', 'room-id', 'New name', user)).to.be.true;
+	});
+});
